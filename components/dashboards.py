@@ -215,11 +215,24 @@ def update_output(data_despesa, data_receita, despesa, receita, start_date, end_
 
     df_receitas_mes = df_rc.groupby("Mes")["Valor"].sum()
     df_despesas_mes = df_ds.groupby("Mes")["Valor"].sum()
+
+    month_union = df_receitas_mes.index.union(df_despesas_mes.index)
+    if month_union.empty:
+        month_index = month_union
+    else:
+        month_index = pd.RangeIndex(month_union.min(), month_union.max() + 1)
+
+    df_receitas_mes = df_receitas_mes.reindex(month_index, fill_value=0)
+    df_despesas_mes = df_despesas_mes.reindex(month_index, fill_value=0)
     df_saldo_mes = df_receitas_mes - df_despesas_mes
     df_saldo_mes.to_frame()
     df_saldo_mes = df_saldo_mes.reset_index()
     df_saldo_mes['Acumulado'] = df_saldo_mes['Valor'].cumsum()
-    df_saldo_mes['Mes'] = df['Mes'].apply(lambda x: calendar.month_abbr[x])
+    df_saldo_mes['Mes'] = (
+        df_saldo_mes['Mes']
+        .astype(int)
+        .apply(lambda x: calendar.month_abbr[x])
+    )
 
     df_ds = df_ds[df_ds['Categoria'].isin(despesa)]
     df_rc = df_rc[df_rc['Categoria'].isin(receita)]
@@ -303,7 +316,7 @@ def pie_receita(data_receita, receita, theme):
 @app.callback(
     Output('graph4', "figure"),
     [Input('store-despesas', 'data'),
-    Input('dropdown-receita', 'value'),
+    Input('dropdown-despesa', 'value'),
     Input(ThemeChangerAIO.ids.radio("theme"), "value")]
 )
 def pie_despesa(data_despesa, despesa, theme):
